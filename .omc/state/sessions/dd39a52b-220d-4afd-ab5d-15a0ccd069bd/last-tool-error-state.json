@@ -1,0 +1,7 @@
+{
+  "tool_name": "PowerShell",
+  "tool_input_preview": "{\"command\":\"$o=\\\"$env:USERPROFILE\\\\.agent-reach\\\\tools\\\\npm-global\\\\opencli.cmd\\\"; $js=@'\\n(()=>{const rows=[...document.querySelectorAll('tr')].filter(r=>r.offsetParent&&r.querySelector('input,select...",
+  "error": "Exit code 1",
+  "timestamp": "2026-12-13T10:38:05.924Z",
+  "retry_count": 1
+}
