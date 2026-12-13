@@ -1,7 +1,7 @@
 {
-  "tool_name": "PowerShell",
-  "tool_input_preview": "{\"command\":\"$o=\\\"$env:USERPROFILE\\\\.agent-reach\\\\tools\\\\npm-global\\\\opencli.cmd\\\"; $js=@'\\n(()=>{const rows=[...document.querySelectorAll('tr')].filter(r=>r.offsetParent&&r.querySelector('input,select...",
-  "error": "Exit code 1",
-  "timestamp": "2026-12-13T10:38:05.924Z",
-  "retry_count": 1
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"OC=\\\"node $HOME/.agent-reach/tools/npm-global/node_modules/@jackwener/opencli/dist/src/main.js\\\"; timeout 40 $OC browser cnchk fill 'input[name=\\\"host\\\"]' 'http://cn.seoulclubs.kr/shenma-s...",
+  "error": "Exit code 1\n  \"clicked\": true,",
+  "timestamp": "2026-12-13T10:49:53.763Z",
+  "retry_count": 2
 }
