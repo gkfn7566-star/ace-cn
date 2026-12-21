@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: http://cn.seoulclubs.kr/sitemap.xml
+Sitemap: https://cn.seoulclubs.kr/sitemap.xml
