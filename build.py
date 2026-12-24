@@ -1,5 +1,11 @@
 # Builds the keyword pages of cn.seoulclubs.kr from facts (src/lib/facts.ts on the main site).
-import pathlib, html
+import html, os, pathlib, re
+from datetime import datetime, timedelta, timezone
+# Year-end copy takes itself down: weekly/season_end.py rebuilds this site on 2026-12-26 and 2027-01-01.
+KST = timezone(timedelta(hours=9))
+NOW = datetime.fromisoformat(os.environ["ACE_NOW"]) if "ACE_NOW" in os.environ else datetime.now(KST)
+SEASON = {"xmas": NOW < datetime(2026, 12, 26, 8, tzinfo=KST), "yearend": NOW < datetime(2027, 1, 1, 8, tzinfo=KST)}
+YEAR_END = SEASON["yearend"]
 M = "https://seoulclubs.kr/zh/blog/"
 BASE = "https://cn.seoulclubs.kr"
 CSS = open("index.html", encoding="utf-8").read().split("<style>")[1].split("</style>")[0]
@@ -29,7 +35,7 @@ PAGES = [
    ("可以刷卡吗？", "可以用韩国卡、海外卡（Visa、Mastercard、AMEX、JCB、银联）或转账。")],
   "gangnam-club-recommendations-2026", "江南夜店推荐（官网完整版）"),
  ("xiaofei-guize", "首尔夜店消费规则和价格表 2026：门票、卡座、酒水", "首尔夜店消费规则：江南 Club ACE Seoul（原 RACE）门票每人₩20,000，只含入场；VIP卡座平日₩800,000起、周末₩1,500,000起，6–8人含入场；整瓶酒₩400,000起。店方价格，2026年12月24日核对。",
-  [("首尔夜店怎么收费？", "有两种方式：付门票进场，在吧台点酒；或者提前预订卡座，卡座价格已含入场。卡座价格是起步价，包含什么按预订金额而定。12月24日、25日和31日卡座比平时略贵。",
+  [("首尔夜店怎么收费？", "有两种方式：付门票进场，在吧台点酒；或者提前预订卡座，卡座价格已含入场。卡座价格是起步价，包含什么按预订金额而定。" + ("12月24日、25日和31日卡座比平时略贵。" if YEAR_END else ""),
     (["项目", "价格", "包含什么"],
      ["普通入场（门票）", "每人 ₩20,000", "只含入场，酒水在吧台点、另外付费"],
      ["VIP卡座（平日）", "每桌 ₩800,000 起", "6–8人，含全员入场和专属服务员"],
@@ -60,7 +66,7 @@ PAGES = [
    ("门口要看什么证件？", "仅限成年人入场，所有客人都要查验带照片的证件。外国客人必须带护照原件，手机照片和复印件都不行。")],
   "seoul-club-entry-fee-guide", "首尔夜店入场费和着装要求（官网完整版）"),
  ("kaidao-zaoshang", "首尔开到早上的夜店 2026：江南新沙，晚上11点开到早上8点", "首尔哪家夜店开到早上？江南 Club ACE Seoul（原 RACE）周二至周日 23:00 开门，营业到次日早上8点，周一休息。凌晨1点到3点人最多，地铁首班车大约在凌晨5点半。",
-  [("每天都开到早上8点吗？", "周二到周日都是。2026年12月24日、25日和31日也是同样的时间，31日当晚跨年零点有倒数。",
+  [("每天都开到早上8点吗？", "周二到周日都是。" + ("2026年12月24日、25日和31日也是同样的时间，31日当晚跨年零点有倒数。" if YEAR_END else ""),
     (["星期", "营业时间", "提示"],
      ["周一", "休息", "每周固定店休"],
      ["周二至周四", "23:00–次日08:00", "人比周末少"],
@@ -93,6 +99,8 @@ PAGES = [
    ("要提前订吗？", "建议提前。这几天卡座订得快，价格比平时略高；普通入场也最好先咨询。请提早在微信发日期和人数。")],
   "seoul-new-years-eve-club-2026", "首尔跨年夜去哪里？（官网完整版）"),
 ]
+if not YEAR_END:  # the holiday page hands its visitors to the opening-hours page
+    PAGES = [p for p in PAGES if p[0] != "kuanian-shengdan"]
 TPL = """<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -127,20 +135,30 @@ def answer(q, a, table=None):
         cells = lambda tag, r: "<tr>" + "".join(f"<{tag}>{html.escape(c)}</{tag}>" for c in r) + "</tr>"
         out += '\n<div class="t"><table>\n<thead>' + cells("th", head) + "</thead>\n<tbody>" + "\n".join(cells("td", r) for r in rows) + "</tbody>\n</table></div>"
     return out
+lastmod = dict(re.findall(r"<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>", open("sitemap.xml", encoding="utf-8").read()))
+def write(path, text, url):  # only a page whose text changed gets a new date
+    p = pathlib.Path(path)
+    if not p.exists() or p.read_text(encoding="utf-8") != text:
+        p.write_text(text, encoding="utf-8", newline="\n")
+        lastmod[url] = NOW.date().isoformat()
 for slug, title, desc, qa, full, fulltitle in PAGES:
     more = "".join(f'<li><a href="/{s}/">{html.escape(t)}</a></li>' for s, t, *_ in PAGES if s != slug)
     body = "\n".join(answer(*x) for x in qa)
-    p = pathlib.Path(slug); p.mkdir(exist_ok=True)
-    (p / "index.html").write_text(TPL.format(canon=f"{BASE}/{slug}/", title=html.escape(title), desc=html.escape(desc), css=CSS, qa=body, info=INFO,
-        full=M + full, fulltitle=html.escape(fulltitle), more=more), encoding="utf-8", newline="\n")
+    pathlib.Path(slug).mkdir(exist_ok=True)
+    write(f"{slug}/index.html", TPL.format(canon=f"{BASE}/{slug}/", title=html.escape(title), desc=html.escape(desc), css=CSS, qa=body, info=INFO,
+        full=M + full, fulltitle=html.escape(fulltitle), more=more), f"{BASE}/{slug}/")
+if not YEAR_END:
+    pathlib.Path("kuanian-shengdan/index.html").write_text(f'<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Club ACE Seoul</title><link rel="canonical" href="{BASE}/kaidao-zaoshang/"><meta http-equiv="refresh" content="0; url=/kaidao-zaoshang/"></head><body><a href="/kaidao-zaoshang/">首尔开到早上的夜店</a></body></html>\n', encoding="utf-8", newline="\n")
 # home links to every keyword page
 idx = open("index.html", encoding="utf-8").read()
+for name, on in SEASON.items():
+    if not on:
+        idx = re.sub(rf"<!--{name}-->.*?<!--/{name}-->\n?", "", idx, flags=re.S)
 block = "<h2>常见问题</h2>\n<ul>" + "".join(f'<li><a href="/{s}/">{html.escape(t)}</a></li>' for s, t, *_ in PAGES) + "</ul>\n"
 MARK = "<h2>首尔夜店攻略（官网中文文章）</h2>"
 start = idx.index("<h2>常见问题</h2>") if "<h2>常见问题</h2>" in idx else idx.index(MARK)
-idx = idx[:start] + block + "\n" + idx[idx.index(MARK):]
-open("index.html", "w", encoding="utf-8", newline="\n").write(idx)
+write("index.html", idx[:start] + block + "\n" + idx[idx.index(MARK):], BASE + "/")
 urls = [BASE + "/"] + [f"{BASE}/{s}/" for s, *_ in PAGES]
 open("sitemap.xml", "w", encoding="utf-8", newline="\n").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    "".join(f"  <url><loc>{u}</loc><lastmod>2026-12-24</lastmod></url>\n" for u in urls) + "</urlset>\n")
+    "".join(f"  <url><loc>{u}</loc><lastmod>{lastmod[u]}</lastmod></url>\n" for u in urls) + "</urlset>\n")
 print(len(urls), "urls")
